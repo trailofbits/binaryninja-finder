@@ -27,34 +27,39 @@ def _common_paths() -> list[Path]:
     if sys.platform == "darwin":
         return [Path("/Applications/Binary Ninja.app/Contents/Resources/python")]
     if sys.platform == "win32":
-        return [Path("C:/Program Files/Vector35/BinaryNinja/python")]
+        paths = [Path("C:/Program Files/Vector35/BinaryNinja/python")]
+        local_appdata = os.environ.get("LOCALAPPDATA")
+        if local_appdata:
+            paths.append(Path(local_appdata) / "Vector35" / "BinaryNinja" / "python")
+        return paths
     return []
 
 
 def _python_dir(install_dir: Path) -> Path:
     if sys.platform == "darwin":
+        # Binary Ninja records the executable directory in lastrun.
+        if install_dir.parts[-2:] == ("Contents", "MacOS"):
+            install_dir = install_dir.parent.parent
         return install_dir / "Contents" / "Resources" / "python"
     return install_dir / "python"
 
 
 def _find_binary_ninja(*, validate: bool = True) -> Path | None:
     """Find the Binary Ninja Python API directory."""
-    candidates: list[Path] = []
-
     env_install = os.environ.get("BN_INSTALL_DIR")
     if env_install:
-        p = Path(env_install)
-        candidates.append(_python_dir(p))
-
-    try:
-        install_dir = Path((_user_dir() / "lastrun").read_text().strip())
-        candidates.append(_python_dir(install_dir))
-    except OSError:
-        pass
-
-    for path in candidates:
+        path = _python_dir(Path(env_install))
         if not validate or (path / "binaryninja" / "__init__.py").is_file():
             return path
+
+    try:
+        last_run = (_user_dir() / "lastrun").read_text().strip()
+        if last_run and "\0" not in last_run:
+            path = _python_dir(Path(last_run))
+            if not validate or (path / "binaryninja" / "__init__.py").is_file():
+                return path
+    except (OSError, UnicodeDecodeError):
+        pass
 
     for path in _common_paths():
         if (path / "binaryninja" / "__init__.py").is_file():
@@ -64,7 +69,9 @@ def _find_binary_ninja(*, validate: bool = True) -> Path | None:
 
 
 def _setup() -> None:
-    if importlib.util.find_spec("binaryninja") is not None:
+    spec = importlib.util.find_spec("binaryninja")
+    # An unimported namespace package has no loader and can yield to the SDK.
+    if spec is not None and spec.loader is not None:
         return
     if (path := _find_binary_ninja()) is not None:
-        sys.path.append(str(path))
+        sys.path.append(str(path.absolute()))
