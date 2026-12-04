@@ -16,12 +16,29 @@ Try it without adding a project dependency.
 uv run --with binaryninja-finder python -c 'import binaryninja; print(binaryninja.core_version())'
 ```
 
-For a standalone script that imports `binaryninja`, add the dependency directly to the script.
+## Standalone script
+
+Save this as `example.py`.
+
+```python
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["binaryninja-finder"]
+# ///
+
+import binaryninja
+
+print(binaryninja.core_version())
+```
+
+Run the script with `uv`.
 
 ```console
-uv add --script example.py binaryninja-finder
 uv run --script example.py
 ```
+
+On systems that support shebangs, you can also run `chmod +x example.py` and then `./example.py`.
 
 ## Configuration
 
