@@ -1,7 +1,7 @@
 # /// script
 # dependencies = ["packaging"]
 # ///
-"""Validate RELEASE_VERSION against RELEASE_TAGS."""
+"""Validate the release version and report its prerelease status."""
 
 import os
 import sys
@@ -25,3 +25,5 @@ if release in versions:
 latest = max(versions, default=None)
 if latest is not None and release < latest:
     sys.exit(f"v{release} is not newer than the latest release, v{latest}")
+
+print(f"release-prerelease={str(release.is_prerelease).lower()}")
